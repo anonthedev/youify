@@ -1,0 +1,25 @@
+# Youify
+
+> Free web app for transferring playlists between YouTube, YouTube Music, and Spotify with accurate matching for messy video titles, Bollywood soundtracks, and regional songs.
+
+## What Youify Does
+
+Youify converts playlists between YouTube (including YouTube Music) and Spotify in either direction. Unlike generic converters that search raw video titles verbatim, Youify parses YouTube Topic metadata, label credit blocks, track duration, and phonetic spelling variations to separate the real song title and singers from actor names and upload tags like "Official Video 4K" or "Full Song."
+
+Every transfer runs in the background so you can close your browser tab and return to your transfer URL later. Before saving the new playlist, Youify groups tracks into Matched, Needs Review, and Unmatched so you can swap any track manually or skip it.
+
+## Key Facts
+
+- **Price:** Free ($0, no track limit paywall)
+- **Supported platforms:** YouTube, YouTube Music, Spotify
+- **Planned platforms:** Apple Music, TIDAL
+- **Public YouTube playlists:** Paste a playlist URL directly without connecting a Google account
+- **Private playlists & destination saving:** Connect the account you want to read from or save to, and disconnect anytime
+- **Review before saving:** Inspect match scores, swap candidates, search manually, or toggle auto-transfer
+
+## Pages
+
+- [Home](https://youify.xyz/): Product overview, how it works, comparison, and FAQ
+- [Transfer Studio](https://youify.xyz/app): Connect accounts, paste a playlist link or pick from your library, and track recent transfers
+- [Pricing](https://youify.xyz/pricing.md): Plain-text pricing summary
+- [Privacy Policy](https://youify.xyz/privacyPolicy): Data handling, YouTube API compliance, and revoking access
