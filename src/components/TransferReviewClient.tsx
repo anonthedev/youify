@@ -331,7 +331,7 @@ export default function TransferReviewClient({ jobId }: { jobId: string }) {
                 </span>
               </div>
               <p className="text-xs text-zinc-400">
-                {job.totalTracks} tracks • {counts.matched} high-confidence •{" "}
+                {job.totalTracks} tracks • {counts.matched} matched •{" "}
                 {counts.review} needs review • {counts.unmatched}{" "}
                 unmatched/skipped
               </p>
@@ -371,8 +371,7 @@ export default function TransferReviewClient({ jobId }: { jobId: string }) {
                 />
               </div>
               <p className="text-[11px] text-zinc-500">
-                Running in the background via Inngest—you can close this tab and
-                reopen this URL anytime.
+                You can close this tab and come back to this URL anytime.
               </p>
             </div>
           )}
@@ -534,9 +533,6 @@ export default function TransferReviewClient({ jobId }: { jobId: string }) {
                               Film/Album: {norm.filmOrAlbum}
                             </span>
                           )}
-                          <span className="px-1.5 py-0.5 rounded bg-zinc-900 border border-zinc-800 text-zinc-500">
-                            {norm.parserSource}
-                          </span>
                         </div>
                       )}
                     </div>
@@ -595,7 +591,7 @@ export default function TransferReviewClient({ jobId }: { jobId: string }) {
                         {item.matchStatus === "pending" ? (
                           <>
                             <Loader2 className="w-3.5 h-3.5 animate-spin text-zinc-500" />
-                            Waiting in queue...
+                            Matching shortly...
                           </>
                         ) : (
                           <>

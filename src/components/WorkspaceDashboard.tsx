@@ -14,7 +14,6 @@ import {
   LogOut,
   Music2,
   RefreshCw,
-  ShieldCheck,
   Sparkles,
   Unplug,
   AlertCircle,
@@ -145,7 +144,7 @@ export default function WorkspaceDashboard() {
   );
   const [bannerSuccess, setBannerSuccess] = useState<string | null>(
     searchParams?.get("connected")
-      ? `Connected ${searchParams.get("connected")} securely.`
+      ? `Connected ${searchParams.get("connected")}.`
       : null
   );
 
@@ -300,10 +299,6 @@ export default function WorkspaceDashboard() {
           </Link>
 
           <div className="flex items-center gap-3">
-            <span className="hidden sm:inline-flex items-center gap-1.5 text-xs text-zinc-400">
-              <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" />
-              Server-side encrypted vault
-            </span>
             {connections.length > 0 && (
               <button
                 onClick={handleSignOut}
@@ -318,6 +313,7 @@ export default function WorkspaceDashboard() {
       </header>
 
       <main className="max-w-6xl mx-auto px-6 py-8 space-y-8">
+        <h1 className="sr-only">Youify Transfer Studio</h1>
         {/* Alerts */}
         {bannerError && (
           <div className="flex items-start gap-3 p-4 rounded-xl border border-red-500/30 bg-red-500/10 text-sm text-red-200">
@@ -382,7 +378,7 @@ export default function WorkspaceDashboard() {
                           {conn.displayName ?? conn.providerAccountId}
                         </p>
                         <p className="text-[11px] text-zinc-500">
-                          Tokens encrypted server-side
+                          Ready to transfer
                         </p>
                       </div>
                       <button
@@ -405,11 +401,17 @@ export default function WorkspaceDashboard() {
               );
             })}
 
-            {/* Phase 4 Placeholders */}
+            {/* Upcoming Platforms */}
             {(
               [
-                { name: "Apple Music", note: "MusicKit JS + Batch ISRC" },
-                { name: "TIDAL", note: "Open API v2 + PKCE + ISRC" },
+                {
+                  name: "Apple Music",
+                  note: "Playlist import and export",
+                },
+                {
+                  name: "TIDAL",
+                  note: "Playlist import and export",
+                },
               ] as const
             ).map((upcoming) => (
               <div
@@ -421,7 +423,7 @@ export default function WorkspaceDashboard() {
                     {upcoming.name}
                   </span>
                   <span className="text-[11px] px-2 py-0.5 rounded-full bg-zinc-800 text-zinc-400">
-                    Phase 4
+                    Coming soon
                   </span>
                 </div>
                 <p className="text-xs text-zinc-500">{upcoming.note}</p>
@@ -435,11 +437,11 @@ export default function WorkspaceDashboard() {
           <section className="lg:col-span-7 p-6 rounded-2xl border border-zinc-800 bg-zinc-900/40">
             <div className="flex items-center justify-between mb-6">
               <div>
-                <h1 className="text-xl font-semibold text-white">
+                <h2 className="text-xl font-semibold text-white">
                   New Playlist Transfer
-                </h1>
+                </h2>
                 <p className="text-xs text-zinc-400 mt-0.5">
-                  Runs in the background via Inngest—safe to leave the page.
+                  You can close this tab and come back to this URL anytime.
                 </p>
               </div>
             </div>
@@ -661,7 +663,7 @@ export default function WorkspaceDashboard() {
                 {submitting ? (
                   <>
                     <Loader2 className="w-4 h-4 animate-spin" />
-                    Queueing background job...
+                    Starting transfer...
                   </>
                 ) : (
                   <>
@@ -700,8 +702,8 @@ export default function WorkspaceDashboard() {
               <div className="py-10 text-center space-y-1">
                 <p className="text-sm text-zinc-400">No transfers yet.</p>
                 <p className="text-xs text-zinc-500">
-                  Start a job on the left—you can close this tab anytime and
-                  come back to your progress here.
+                  Start a transfer on the left. You can close this tab and come
+                  back to this URL anytime.
                 </p>
               </div>
             ) : (
