@@ -3,6 +3,7 @@ import { db, providerConnections, ProviderId } from "@/db";
 import { decryptSecret, encryptSecret } from "@/lib/crypto";
 import { getServerEnv } from "@/lib/env";
 import { getOAuthProviderConfig, isSupportedOAuthProvider } from "./providers";
+import { toAuthProvider } from "@/lib/providers";
 
 const EXPIRY_BUFFER_MS = 90_000;
 
@@ -114,10 +115,15 @@ export async function getValidAccessToken(
   userId: string,
   provider: ProviderId
 ): Promise<{ accessToken: string; providerAccountId: string; extraMeta: Record<string, unknown> }> {
+  const authProvider = toAuthProvider(provider);
+  if (!authProvider) {
+    throw new Error(`Provider "${provider}" does not use OAuth tokens.`);
+  }
+
   const conn = await db.query.providerConnections.findFirst({
     where: and(
       eq(providerConnections.userId, userId),
-      eq(providerConnections.provider, provider)
+      eq(providerConnections.provider, authProvider)
     ),
   });
 
@@ -137,13 +143,13 @@ export async function getValidAccessToken(
     };
   }
 
-  if (!conn.refreshTokenEnc || !isSupportedOAuthProvider(provider)) {
+  if (!conn.refreshTokenEnc || !isSupportedOAuthProvider(authProvider)) {
     throw new Error(
-      `Access token for "${provider}" expired and cannot be refreshed. Please reconnect ${provider}.`
+      `Access token for "${provider}" expired and cannot be refreshed. Please reconnect ${authProvider}.`
     );
   }
 
-  const config = getOAuthProviderConfig(provider);
+  const config = getOAuthProviderConfig(authProvider);
   const refreshToken = decryptSecret(conn.refreshTokenEnc, TOKEN_ENCRYPTION_KEY);
 
   const body = new URLSearchParams({

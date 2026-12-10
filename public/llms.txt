@@ -12,8 +12,8 @@ Every transfer runs in the background so you can close your browser tab and retu
 
 - **Price:** Free ($0, no track limit paywall)
 - **Supported platforms:** YouTube, YouTube Music, Spotify
-- **Planned platforms:** Apple Music, TIDAL
-- **Public YouTube playlists:** Paste a playlist URL directly without connecting a Google account
+- **Supported file formats:** CSV, M3U / M3U8 (import and export)
+- **Public YouTube & YouTube Music playlists:** Paste a playlist URL directly without connecting a Google account
 - **Private playlists & destination saving:** Connect the account you want to read from or save to, and disconnect anytime
 - **Review before saving:** Inspect match scores, swap candidates, search manually, or toggle auto-transfer
 

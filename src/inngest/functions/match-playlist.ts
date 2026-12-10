@@ -5,6 +5,8 @@ import { inngest } from "@/inngest/client";
 import { getValidAccessToken } from "@/lib/oauth/vault";
 import {
   getProviderAdapter,
+  isFileProvider,
+  isYouTubeFamilyProvider,
   QuotaExceededError,
   RateLimitError,
   type CanonicalTrack,
@@ -22,7 +24,7 @@ async function resolveProviderAuth(
   try {
     return await getValidAccessToken(userId, provider);
   } catch (err) {
-    if (allowPublicApiKeyFallback && provider === "youtube") {
+    if (allowPublicApiKeyFallback && isYouTubeFamilyProvider(provider)) {
       return {};
     }
     throw err;
@@ -59,6 +61,37 @@ export const matchPlaylistFn = inngest.createFunction(
         throw new NonRetriableError("Transfer job not found.");
       }
 
+      // Uploaded CSV/M3U files already have their tracks seeded in transfer_items
+      if (isFileProvider(job.sourceProvider)) {
+        const existingItems = await db.query.transferItems.findMany({
+          where: eq(transferItems.jobId, jobId),
+          columns: { id: true },
+        });
+        const total = existingItems.length;
+
+        await db
+          .update(transferJobs)
+          .set({
+            totalTracks: total,
+            processedTracks: 0,
+            matchedTracks: 0,
+            needsReviewTracks: 0,
+            unmatchedTracks: 0,
+            status: total > 0 ? "matching" : "ready_for_review",
+            errorMessage: null,
+            updatedAt: new Date(),
+          })
+          .where(eq(transferJobs.id, jobId));
+
+        return {
+          totalTracks: total,
+          sourceProvider: job.sourceProvider,
+          targetProvider: job.targetProvider,
+          autoTransfer: job.autoTransfer,
+          exportOnly: false,
+        };
+      }
+
       await db
         .update(transferJobs)
         .set({ status: "fetching", errorMessage: null, updatedAt: new Date() })
@@ -87,27 +120,42 @@ export const matchPlaylistFn = inngest.createFunction(
         throw err;
       }
 
+      const targetIsFile = isFileProvider(job.targetProvider);
+
       // Clear any previous items if this step retried partway
       await db.delete(transferItems).where(eq(transferItems.jobId, jobId));
 
+      let availableCount = 0;
       if (playlistData.tracks.length > 0) {
-        const rows = playlistData.tracks.map((track, idx) => ({
-          jobId,
-          position: idx,
-          sourceTrackId: track.sourceId,
-          sourceTitle: track.title,
-          sourceArtists: track.artists,
-          sourceAlbum: track.album ?? null,
-          sourceDurationMs: track.durationMs ?? null,
-          sourceIsrc: track.isrc ?? null,
-          sourceThumbnailUrl: track.thumbnailUrl ?? null,
-          sourceMeta: {
-            channelTitle: track.rawMetadata?.channelTitle,
-            descriptionSnippet: track.rawMetadata?.description,
-          },
-          matchStatus: track.unavailable ? ("skipped" as const) : ("pending" as const),
-          included: !track.unavailable,
-        }));
+        const rows = playlistData.tracks.map((track, idx) => {
+          if (!track.unavailable) availableCount++;
+          return {
+            jobId,
+            position: idx,
+            sourceTrackId: track.sourceId,
+            sourceTitle: track.title,
+            sourceArtists: track.artists,
+            sourceAlbum: track.album ?? null,
+            sourceDurationMs: track.durationMs ?? null,
+            sourceIsrc: track.isrc ?? null,
+            sourceThumbnailUrl: track.thumbnailUrl ?? null,
+            sourceMeta: {
+              channelTitle: track.rawMetadata?.channelTitle,
+              descriptionSnippet: track.rawMetadata?.description,
+            },
+            matchStatus: track.unavailable
+              ? ("skipped" as const)
+              : targetIsFile
+                ? ("matched" as const)
+                : ("pending" as const),
+            writeStatus: track.unavailable
+              ? ("skipped" as const)
+              : targetIsFile
+                ? ("written" as const)
+                : ("pending" as const),
+            included: !track.unavailable,
+          };
+        });
 
         // Insert in chunks of 200 for Postgres parameter efficiency
         for (let i = 0; i < rows.length; i += 200) {
@@ -118,7 +166,37 @@ export const matchPlaylistFn = inngest.createFunction(
       const nextTargetName =
         job.targetPlaylistName.trim().length > 0
           ? job.targetPlaylistName
-          : `${playlistData.playlist.name} (Youify)`;
+          : targetIsFile
+            ? playlistData.playlist.name
+            : `${playlistData.playlist.name} (Youify)`;
+
+      if (targetIsFile) {
+        await db
+          .update(transferJobs)
+          .set({
+            sourcePlaylistName: playlistData.playlist.name,
+            sourcePlaylistUrl: playlistData.playlist.url ?? job.sourcePlaylistUrl,
+            targetPlaylistName: nextTargetName,
+            targetPlaylistUrl: `/api/transfers/${jobId}/export?format=${job.targetProvider}`,
+            totalTracks: playlistData.tracks.length,
+            processedTracks: playlistData.tracks.length,
+            matchedTracks: availableCount,
+            needsReviewTracks: 0,
+            unmatchedTracks: playlistData.tracks.length - availableCount,
+            writtenTracks: availableCount,
+            status: "completed",
+            updatedAt: new Date(),
+          })
+          .where(eq(transferJobs.id, jobId));
+
+        return {
+          totalTracks: playlistData.tracks.length,
+          sourceProvider: job.sourceProvider,
+          targetProvider: job.targetProvider,
+          autoTransfer: false,
+          exportOnly: true,
+        };
+      }
 
       await db
         .update(transferJobs)
@@ -141,11 +219,12 @@ export const matchPlaylistFn = inngest.createFunction(
         sourceProvider: job.sourceProvider,
         targetProvider: job.targetProvider,
         autoTransfer: job.autoTransfer,
+        exportOnly: false,
       };
     });
 
-    if (fetchResult.totalTracks === 0) {
-      return { jobId, totalTracks: 0 };
+    if (fetchResult.totalTracks === 0 || fetchResult.exportOnly) {
+      return { jobId, totalTracks: fetchResult.totalTracks };
     }
 
     // Step 2: Match tracks in checkpointed batches (each step survives tab close & retries 429 cleanly)

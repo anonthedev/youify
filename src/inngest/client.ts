@@ -17,5 +17,6 @@ type YouifyEvents = {
 
 export const inngest = new Inngest({
   id: "youify",
+  isDev: process.env.NODE_ENV !== "production",
   schemas: new EventSchemas().fromRecord<YouifyEvents>(),
 });

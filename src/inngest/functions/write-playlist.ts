@@ -5,6 +5,7 @@ import { inngest } from "@/inngest/client";
 import { getValidAccessToken } from "@/lib/oauth/vault";
 import {
   getProviderAdapter,
+  isFileProvider,
   QuotaExceededError,
   RateLimitError,
 } from "@/lib/providers";
@@ -37,6 +38,12 @@ export const writePlaylistFn = inngest.createFunction(
       });
       if (!job || job.userId !== userId) {
         throw new NonRetriableError("Transfer job not found.");
+      }
+
+      if (isFileProvider(job.targetProvider)) {
+        throw new NonRetriableError(
+          "File exports do not require writing to a remote playlist."
+        );
       }
 
       await db

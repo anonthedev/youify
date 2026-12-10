@@ -10,6 +10,8 @@ import {
 } from "@/db";
 import {
   getProviderAdapter,
+  isFileProvider,
+  isYouTubeFamilyProvider,
   type CandidateTrack,
   type CanonicalTrack,
   type ProviderAuthContext,
@@ -40,20 +42,26 @@ export async function matchTracksBatch(params: {
 
   const sourceProvider = tracks[0].sourceProvider;
   const targetAdapter = getProviderAdapter(targetProvider);
+  const useDbCache = !isFileProvider(sourceProvider);
+  const cacheSourceProvider: ProviderId = isYouTubeFamilyProvider(sourceProvider)
+    ? "youtube"
+    : sourceProvider;
 
   // 1. Check shared DB match cache for this batch
   const sourceIds = tracks.map((t) => t.sourceId);
-  const cachedRows = await db.query.trackMatchCache.findMany({
-    where: and(
-      eq(trackMatchCache.sourceProvider, sourceProvider),
-      inArray(trackMatchCache.sourceTrackId, sourceIds)
-    ),
-  });
+  const cachedRows = useDbCache
+    ? await db.query.trackMatchCache.findMany({
+        where: and(
+          eq(trackMatchCache.sourceProvider, cacheSourceProvider),
+          inArray(trackMatchCache.sourceTrackId, sourceIds)
+        ),
+      })
+    : [];
   const cacheBySourceId = new Map(
     cachedRows.map((row) => [row.sourceTrackId, row])
   );
 
-  // 2. LLM-first extraction for all YouTube tracks (OpenRouter google/gemini-2.5-flash-lite),
+  // 2. LLM-first extraction for YouTube / YouTube Music tracks (and unstructured file rows),
   //    falling back automatically to the deterministic parser if LLM fails/is rate-limited/out of budget.
   const parsedMap = new Map<string, NormalizedTrackMeta>();
   const tracksForLlm: CanonicalTrack[] = [];
@@ -81,7 +89,12 @@ export async function matchTracksBatch(params: {
       continue;
     }
 
-    if (track.sourceProvider === "youtube" && llmEnabled) {
+    const needsLlmExtraction =
+      isYouTubeFamilyProvider(track.sourceProvider) ||
+      track.sourceProvider === "m3u" ||
+      (track.sourceProvider === "csv" && track.artists.length === 0);
+
+    if (needsLlmExtraction && llmEnabled) {
       tracksForLlm.push(track);
     } else {
       parsedMap.set(track.sourceId, parseTrackMetadata(track));
@@ -229,24 +242,26 @@ export async function matchTracksBatch(params: {
       };
     }
 
-    await db
-      .insert(trackMatchCache)
-      .values({
-        sourceProvider,
-        sourceTrackId: track.sourceId,
-        isrc: track.isrc ?? best?.isrc ?? null,
-        normalizedMeta: normalized,
-        targetMatches: nextTargetMatches,
-      })
-      .onConflictDoUpdate({
-        target: [trackMatchCache.sourceProvider, trackMatchCache.sourceTrackId],
-        set: {
-          isrc: track.isrc ?? best?.isrc ?? cached?.isrc ?? null,
+    if (useDbCache) {
+      await db
+        .insert(trackMatchCache)
+        .values({
+          sourceProvider: cacheSourceProvider,
+          sourceTrackId: track.sourceId,
+          isrc: track.isrc ?? best?.isrc ?? null,
           normalizedMeta: normalized,
           targetMatches: nextTargetMatches,
-          updatedAt: new Date(),
-        },
-      });
+        })
+        .onConflictDoUpdate({
+          target: [trackMatchCache.sourceProvider, trackMatchCache.sourceTrackId],
+          set: {
+            isrc: track.isrc ?? best?.isrc ?? cached?.isrc ?? null,
+            normalizedMeta: normalized,
+            targetMatches: nextTargetMatches,
+            updatedAt: new Date(),
+          },
+        });
+    }
 
     outcomes.push({
       sourceTrackId: track.sourceId,

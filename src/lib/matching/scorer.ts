@@ -33,20 +33,25 @@ export function buildSearchQueries(
   const versionSuffix =
     meta.version !== "original" ? ` ${meta.version.replace("_", " ")}` : "";
 
-  if (targetProvider === "youtube") {
-    // Prefer Topic / Official Audio tracks on YouTube when converting from Spotify
+  if (targetProvider === "youtube" || targetProvider === "youtube_music") {
+    // Prefer Topic / Official Audio tracks on YouTube & YouTube Music
     if (primarySinger) {
-      push(`${title} ${primarySinger}${versionSuffix} topic audio`);
+      if (targetProvider === "youtube_music") {
+        push(`${title} ${primarySinger}${versionSuffix} topic`);
+        push(`${title} ${primarySinger}${versionSuffix} official audio`);
+      } else {
+        push(`${title} ${primarySinger}${versionSuffix} topic audio`);
+      }
       push(`${title} ${primarySinger}${versionSuffix}`);
     }
     if (film) {
       push(`${title} ${film}${versionSuffix}`);
     }
     push(`${title}${versionSuffix} audio`);
-    return queries;
+    return queries.slice(0, 4);
   }
 
-  // Targeting Spotify / Apple Music / TIDAL
+  // Targeting Spotify
   if (primarySinger && film) {
     // For Bollywood songs, Title + Film + Singer narrows down to the exact soundtrack recording
     push(`${title} ${primarySinger}${versionSuffix}`);
@@ -136,8 +141,11 @@ export function scoreCandidate(
     const albumSim = combinedStringSimilarity(meta.filmOrAlbum, candidate.album);
     score += albumSim * 15;
     if (albumSim >= 0.72) reasons.push("film/album match");
-  } else if (meta.filmOrAlbum && candidate.provider === "youtube") {
-    // On YouTube, film name often appears inside the video title
+  } else if (
+    meta.filmOrAlbum &&
+    (candidate.provider === "youtube" || candidate.provider === "youtube_music")
+  ) {
+    // On YouTube / YouTube Music, film name often appears inside the video title
     const inTitle = combinedStringSimilarity(meta.filmOrAlbum, candidate.title);
     score += Math.min(1, inTitle * 1.4) * 10;
   } else {
@@ -190,10 +198,22 @@ export function scoreCandidate(
     score -= 10;
   }
 
-  // Bonus for official Topic audio when targeting YouTube
-  if (candidate.provider === "youtube" && candidate.isTopicChannel) {
-    score += 5;
+  // Bonus for official Topic audio when targeting YouTube or YouTube Music
+  if (
+    (candidate.provider === "youtube" ||
+      candidate.provider === "youtube_music") &&
+    candidate.isTopicChannel
+  ) {
+    score += candidate.provider === "youtube_music" ? 8 : 5;
     reasons.push("official topic audio");
+  } else if (
+    candidate.provider === "youtube_music" &&
+    /\b(official\s+(music\s+)?video|trailer|behind\s+the\s+scenes|reaction)\b/i.test(
+      candidate.title
+    )
+  ) {
+    // Slightly prefer clean audio uploads over music videos when targeting YouTube Music
+    score -= 4;
   }
 
   // Guard: if title similarity is very low, cap the total score so artist+duration alone never produces a false positive

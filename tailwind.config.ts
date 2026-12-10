@@ -9,8 +9,7 @@ const config: Config = {
           gold: "#FFC42C",
           spotify: "#1DB954",
           youtube: "#FF0033",
-          apple: "#FA243C",
-          tidal: "#00FFFF",
+          ytmusic: "#FF4E45",
         },
       },
       fontFamily: {

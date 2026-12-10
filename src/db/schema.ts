@@ -10,7 +10,12 @@ import {
   uniqueIndex,
 } from "drizzle-orm/pg-core";
 
-export type ProviderId = "spotify" | "youtube" | "apple_music" | "tidal";
+export type ProviderId =
+  | "spotify"
+  | "youtube"
+  | "youtube_music"
+  | "csv"
+  | "m3u";
 
 export type TransferJobStatus =
   | "queued"

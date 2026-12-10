@@ -33,11 +33,11 @@ const llmResponseSchema = z.object({
   items: z.array(llmItemSchema),
 });
 
-const SYSTEM_PROMPT = `You are a music metadata extraction specialist for a playlist converter (YouTube -> Spotify/Apple Music/TIDAL).
-You excel at messy YouTube titles including classic & modern Bollywood, Qawwali, Ghazal, Sufi, regional Indian, and Western tracks.
+const SYSTEM_PROMPT = `You are a music metadata extraction specialist for a playlist converter (YouTube / YouTube Music / CSV / M3U -> Spotify / YouTube Music).
+You excel at messy YouTube titles and local M3U filenames including classic & modern Bollywood, Qawwali, Ghazal, Sufi, regional Indian, and Western tracks.
 
 Rules:
-1. Extract the clean official track "title" as listed on Spotify/Apple Music.
+1. Extract the clean official track "title" as listed on Spotify and YouTube Music. If an M3U entry flipped "Title - Artist" vs "Artist - Title" (check "description" for the raw line), put the real song title in "title" and the real artist in "singers".
 2. Put vocalists in "singers" using canonical spelling (e.g., "Mohammed Rafi", "Lata Mangeshkar", "Kishore Kumar", "Asha Bhosle", "Nusrat Fateh Ali Khan", "Attaullah Khan Esakhelvi", "Zain Zohaib", "Arijit Singh").
 3. Put music directors/composers in "composers" (e.g., "Madan Mohan", "R.D. Burman", "S.D. Burman", "Laxmikant-Pyarelal", "A.R. Rahman").
 4. NEVER put movie actors/actresses (e.g., Sadhana, Manoj Kumar, Rajesh Khanna, Shah Rukh Khan) or fan re-uploader YouTube channels (e.g., "Miss B", "Old Is Gold", "Saregama", "T-Series") into "singers" or "composers".
@@ -216,6 +216,7 @@ export async function normalizeTracksWithLlm(
   const payload = tracks.map((t) => ({
     id: t.sourceId,
     title: t.title,
+    ...(t.artists.length > 0 ? { artists: t.artists } : {}),
     channel: t.rawMetadata?.channelTitle ?? "",
     durationSec: t.durationMs ? Math.round(t.durationMs / 1000) : null,
     description: (t.rawMetadata?.description ?? "").slice(0, 450),

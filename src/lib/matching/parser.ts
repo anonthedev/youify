@@ -387,8 +387,12 @@ function cleanSegment(seg: string): string {
 }
 
 export function parseTrackMetadata(track: CanonicalTrack): NormalizedTrackMeta {
-  // 1. Structured source (Spotify / Apple Music / TIDAL)
-  if (track.sourceProvider !== "youtube") {
+  // 1. Structured source (Spotify, or CSV/M3U rows that already have clean artist metadata)
+  const isStructuredFileTrack =
+    (track.sourceProvider === "csv" || track.sourceProvider === "m3u") &&
+    track.artists.length > 0;
+
+  if (track.sourceProvider === "spotify" || isStructuredFileTrack) {
     const { film, cleaned } = extractFromMovieTag(track.title);
     return {
       isSingleSong: !track.unavailable,

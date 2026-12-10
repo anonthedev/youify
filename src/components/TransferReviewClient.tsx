@@ -9,6 +9,7 @@ import {
   CheckCircle2,
   ChevronDown,
   ChevronUp,
+  Download,
   ExternalLink,
   Loader2,
   Music2,
@@ -18,12 +19,16 @@ import {
   Sparkles,
   XCircle,
 } from "lucide-react";
-import type { NormalizedTrackMeta, ScoredCandidate } from "@/db/schema";
+import type {
+  NormalizedTrackMeta,
+  ProviderId,
+  ScoredCandidate,
+} from "@/db/schema";
 
 interface TransferJob {
   id: string;
-  sourceProvider: "spotify" | "youtube";
-  targetProvider: "spotify" | "youtube";
+  sourceProvider: ProviderId;
+  targetProvider: ProviderId;
   sourcePlaylistName: string;
   sourcePlaylistUrl: string | null;
   targetPlaylistId: string | null;
@@ -74,6 +79,23 @@ interface TransferItemRow {
 
 type FilterTab = "all" | "matched" | "needs_review" | "unmatched";
 
+function formatProviderLabel(provider: ProviderId | string): string {
+  switch (provider) {
+    case "spotify":
+      return "Spotify";
+    case "youtube":
+      return "YouTube";
+    case "youtube_music":
+      return "YouTube Music";
+    case "csv":
+      return "CSV";
+    case "m3u":
+      return "M3U";
+    default:
+      return provider;
+  }
+}
+
 function formatDuration(ms?: number | null): string {
   if (!ms || ms <= 0) return "--:--";
   const totalSec = Math.round(ms / 1000);
@@ -97,6 +119,7 @@ export default function TransferReviewClient({ jobId }: { jobId: string }) {
   const [playlistName, setPlaylistName] = useState("");
   const [playlistPublic, setPlaylistPublic] = useState(false);
   const [startingWrite, setStartingWrite] = useState(false);
+  const [queuedPolls, setQueuedPolls] = useState(0);
 
   const fetchJob = useCallback(async () => {
     try {
@@ -130,10 +153,20 @@ export default function TransferReviewClient({ jobId }: { jobId: string }) {
   );
 
   useEffect(() => {
-    if (!isRunning) return;
-    const interval = setInterval(fetchJob, 2000);
+    if (!isRunning) {
+      setQueuedPolls(0);
+      return;
+    }
+    const interval = setInterval(() => {
+      if (job?.status === "queued") {
+        setQueuedPolls((n) => n + 1);
+      } else {
+        setQueuedPolls(0);
+      }
+      void fetchJob();
+    }, 2000);
     return () => clearInterval(interval);
-  }, [isRunning, fetchJob]);
+  }, [isRunning, job?.status, fetchJob]);
 
   const counts = useMemo(() => {
     let matched = 0;
@@ -287,6 +320,10 @@ export default function TransferReviewClient({ jobId }: { jobId: string }) {
     );
   }
 
+  const isFileExportJob =
+    job.targetProvider === "csv" || job.targetProvider === "m3u";
+  const includedCount = items.filter((i) => i.included).length;
+
   const progressPct =
     job.status === "writing"
       ? counts.selectedWritable > 0
@@ -311,8 +348,9 @@ export default function TransferReviewClient({ jobId }: { jobId: string }) {
             Back to Studio
           </Link>
 
-          <div className="text-xs text-zinc-400 capitalize">
-            {job.sourceProvider} → {job.targetProvider}
+          <div className="text-xs text-zinc-400">
+            {formatProviderLabel(job.sourceProvider)} →{" "}
+            {formatProviderLabel(job.targetProvider)}
           </div>
         </div>
       </header>
@@ -331,23 +369,82 @@ export default function TransferReviewClient({ jobId }: { jobId: string }) {
                 </span>
               </div>
               <p className="text-xs text-zinc-400">
-                {job.totalTracks} tracks • {counts.matched} matched •{" "}
-                {counts.review} needs review • {counts.unmatched}{" "}
-                unmatched/skipped
+                {isFileExportJob ? (
+                  <>
+                    {job.totalTracks} tracks fetched • {includedCount} selected
+                    for export
+                  </>
+                ) : (
+                  <>
+                    {job.totalTracks} tracks • {counts.matched} matched •{" "}
+                    {counts.review} needs review • {counts.unmatched}{" "}
+                    unmatched/skipped
+                  </>
+                )}
               </p>
             </div>
 
-            {job.targetPlaylistUrl && (
-              <a
-                href={job.targetPlaylistUrl}
-                target="_blank"
-                rel="noreferrer"
-                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-brand-spotify text-zinc-950 font-semibold text-sm hover:brightness-110 transition shrink-0"
-              >
-                Open on {job.targetProvider === "spotify" ? "Spotify" : "YouTube"}
-                <ExternalLink className="w-4 h-4" />
-              </a>
-            )}
+            <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+              {isFileExportJob && !isRunning && items.length > 0 && (
+                <>
+                  <a
+                    href={`/api/transfers/${job.id}/export?format=csv`}
+                    className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-xl font-semibold text-sm transition ${
+                      job.targetProvider === "csv"
+                        ? "bg-brand-gold text-zinc-950 hover:brightness-110"
+                        : "border border-zinc-700 bg-zinc-900 text-zinc-100 hover:border-brand-gold"
+                    }`}
+                  >
+                    <Download className="w-4 h-4" />
+                    Download .CSV
+                  </a>
+                  <a
+                    href={`/api/transfers/${job.id}/export?format=m3u`}
+                    className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-xl font-semibold text-sm transition ${
+                      job.targetProvider === "m3u"
+                        ? "bg-brand-gold text-zinc-950 hover:brightness-110"
+                        : "border border-zinc-700 bg-zinc-900 text-zinc-100 hover:border-brand-gold"
+                    }`}
+                  >
+                    <Download className="w-4 h-4" />
+                    Download .M3U8
+                  </a>
+                </>
+              )}
+
+              {!isFileExportJob && !isRunning && counts.selectedWritable > 0 && (
+                <div className="flex items-center gap-1.5">
+                  <a
+                    href={`/api/transfers/${job.id}/export?format=csv`}
+                    className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-zinc-800 bg-zinc-950 text-xs text-zinc-300 hover:border-zinc-600 hover:text-white transition"
+                    title="Export selected matches as CSV"
+                  >
+                    <Download className="w-3.5 h-3.5" />
+                    CSV
+                  </a>
+                  <a
+                    href={`/api/transfers/${job.id}/export?format=m3u`}
+                    className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-zinc-800 bg-zinc-950 text-xs text-zinc-300 hover:border-zinc-600 hover:text-white transition"
+                    title="Export selected matches as M3U8"
+                  >
+                    <Download className="w-3.5 h-3.5" />
+                    M3U8
+                  </a>
+                </div>
+              )}
+
+              {!isFileExportJob && job.targetPlaylistUrl && (
+                <a
+                  href={job.targetPlaylistUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-brand-spotify text-zinc-950 font-semibold text-sm hover:brightness-110 transition shrink-0"
+                >
+                  Open on {formatProviderLabel(job.targetProvider)}
+                  <ExternalLink className="w-4 h-4" />
+                </a>
+              )}
+            </div>
           </div>
 
           {/* Live Progress Bar when running */}
@@ -357,9 +454,9 @@ export default function TransferReviewClient({ jobId }: { jobId: string }) {
                 <span className="inline-flex items-center gap-2">
                   <Loader2 className="w-3.5 h-3.5 animate-spin text-brand-gold" />
                   {job.status === "writing"
-                    ? `Writing tracks to ${job.targetProvider} (${job.writtenTracks}/${counts.selectedWritable})...`
+                    ? `Writing tracks to ${formatProviderLabel(job.targetProvider)} (${job.writtenTracks}/${counts.selectedWritable})...`
                     : job.status === "fetching"
-                      ? `Fetching playlist & video metadata from ${job.sourceProvider}...`
+                      ? `Fetching playlist metadata from ${formatProviderLabel(job.sourceProvider)}...`
                       : `Matching tracks (${job.processedTracks}/${job.totalTracks})...`}
                 </span>
                 <span>{progressPct}%</span>
@@ -373,6 +470,20 @@ export default function TransferReviewClient({ jobId }: { jobId: string }) {
               <p className="text-[11px] text-zinc-500">
                 You can close this tab and come back to this URL anytime.
               </p>
+              {job.status === "queued" && queuedPolls >= 8 && (
+                <p className="text-xs text-amber-300">
+                  Still waiting for the background worker to pick up this job.
+                  In local dev, make sure{" "}
+                  <code className="px-1.5 py-0.5 rounded bg-zinc-800 text-amber-200">
+                    pnpm dev:inngest
+                  </code>{" "}
+                  is running alongside{" "}
+                  <code className="px-1.5 py-0.5 rounded bg-zinc-800 text-amber-200">
+                    pnpm dev
+                  </code>
+                  .
+                </p>
+              )}
             </div>
           )}
 
@@ -444,29 +555,34 @@ export default function TransferReviewClient({ jobId }: { jobId: string }) {
           )}
         </section>
 
-        {/* 3-Tier Filter Tabs */}
-        <div className="flex flex-wrap items-center gap-2">
-          {(
-            [
-              { key: "all", label: `All (${items.length})` },
-              { key: "matched", label: `Matched (${counts.matched})` },
-              { key: "needs_review", label: `Needs Review (${counts.review})` },
-              { key: "unmatched", label: `Unmatched (${counts.unmatched})` },
-            ] as const
-          ).map((t) => (
-            <button
-              key={t.key}
-              onClick={() => setTab(t.key)}
-              className={`px-3.5 py-1.5 rounded-xl text-xs font-medium border transition ${
-                tab === t.key
-                  ? "border-brand-gold bg-brand-gold/15 text-brand-gold"
-                  : "border-zinc-800 bg-zinc-900/50 text-zinc-400 hover:text-zinc-200"
-              }`}
-            >
-              {t.label}
-            </button>
-          ))}
-        </div>
+        {/* 3-Tier Filter Tabs (hidden on direct file exports) */}
+        {!isFileExportJob && (
+          <div className="flex flex-wrap items-center gap-2">
+            {(
+              [
+                { key: "all", label: `All (${items.length})` },
+                { key: "matched", label: `Matched (${counts.matched})` },
+                {
+                  key: "needs_review",
+                  label: `Needs Review (${counts.review})`,
+                },
+                { key: "unmatched", label: `Unmatched (${counts.unmatched})` },
+              ] as const
+            ).map((t) => (
+              <button
+                key={t.key}
+                onClick={() => setTab(t.key)}
+                className={`px-3.5 py-1.5 rounded-xl text-xs font-medium border transition ${
+                  tab === t.key
+                    ? "border-brand-gold bg-brand-gold/15 text-brand-gold"
+                    : "border-zinc-800 bg-zinc-900/50 text-zinc-400 hover:text-zinc-200"
+                }`}
+              >
+                {t.label}
+              </button>
+            ))}
+          </div>
+        )}
 
         {/* Track Rows */}
         <section className="space-y-2.5">
@@ -492,7 +608,11 @@ export default function TransferReviewClient({ jobId }: { jobId: string }) {
                     <input
                       type="checkbox"
                       checked={item.included}
-                      disabled={!item.selectedTargetId}
+                      disabled={
+                        isFileExportJob
+                          ? item.matchStatus === "skipped"
+                          : !item.selectedTargetId
+                      }
                       onChange={() => handleToggleInclude(item)}
                       className="mt-1.5 accent-brand-gold cursor-pointer disabled:opacity-30"
                     />
@@ -538,7 +658,23 @@ export default function TransferReviewClient({ jobId }: { jobId: string }) {
                     </div>
                   </div>
 
-                  {/* Target Match */}
+                  {/* Target Match (or Export Info for file exports) */}
+                  {isFileExportJob ? (
+                    <div className="flex items-center justify-between gap-3 shrink-0 text-xs text-zinc-400">
+                      <span className="truncate max-w-[200px]">
+                        {item.sourceAlbum ?? ""}
+                      </span>
+                      {item.matchStatus === "skipped" ? (
+                        <span className="px-2 py-0.5 rounded-full bg-zinc-800 text-zinc-500 text-[11px]">
+                          Unavailable
+                        </span>
+                      ) : (
+                        <span className="px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 text-[11px]">
+                          Included
+                        </span>
+                      )}
+                    </div>
+                  ) : (
                   <div className="flex items-center justify-between gap-3 flex-1 min-w-0 lg:border-l lg:border-zinc-800 lg:pl-4">
                     {item.selectedTargetId ? (
                       <div className="flex items-center gap-3 min-w-0 flex-1">
@@ -633,6 +769,7 @@ export default function TransferReviewClient({ jobId }: { jobId: string }) {
                       )}
                     </div>
                   </div>
+                  )}
                 </div>
 
                 {/* Expandable Candidate Picker + Manual Search */}
@@ -692,7 +829,7 @@ export default function TransferReviewClient({ jobId }: { jobId: string }) {
                         type="text"
                         value={manualQuery}
                         onChange={(e) => setManualQuery(e.target.value)}
-                        placeholder={`Search ${job.targetProvider} manually...`}
+                        placeholder={`Search ${formatProviderLabel(job.targetProvider)} manually...`}
                         className="flex-1 px-3.5 py-2 rounded-xl bg-zinc-950 border border-zinc-800 text-xs text-white focus:outline-none focus:border-brand-gold"
                       />
                       <button

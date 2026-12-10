@@ -3,7 +3,7 @@ import { and, eq } from "drizzle-orm";
 import { db, transferJobs } from "@/db";
 import { getSessionUserId } from "@/lib/session";
 import { getValidAccessToken } from "@/lib/oauth/vault";
-import { getProviderAdapter } from "@/lib/providers";
+import { getProviderAdapter, isFileProvider } from "@/lib/providers";
 
 export async function GET(
   req: NextRequest,
@@ -25,6 +25,10 @@ export async function GET(
   });
   if (!job) {
     return NextResponse.json({ error: "Transfer not found" }, { status: 404 });
+  }
+
+  if (isFileProvider(job.targetProvider)) {
+    return NextResponse.json({ candidates: [] });
   }
 
   try {

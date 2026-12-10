@@ -1,8 +1,14 @@
 import { NextResponse } from "next/server";
+import type { ProviderId } from "@/db/schema";
 import { getSessionUserId } from "@/lib/session";
-import { isSupportedOAuthProvider } from "@/lib/oauth/providers";
 import { getValidAccessToken } from "@/lib/oauth/vault";
-import { getProviderAdapter } from "@/lib/providers";
+import { getProviderAdapter, toAuthProvider } from "@/lib/providers";
+
+const LISTABLE_PROVIDERS = new Set<ProviderId>([
+  "spotify",
+  "youtube",
+  "youtube_music",
+]);
 
 export async function GET(
   _req: Request,
@@ -14,13 +20,15 @@ export async function GET(
   }
 
   const { provider } = await context.params;
-  if (!isSupportedOAuthProvider(provider)) {
+  if (!LISTABLE_PROVIDERS.has(provider as ProviderId) || !toAuthProvider(provider)) {
     return NextResponse.json({ error: "Unsupported provider" }, { status: 400 });
   }
 
+  const typedProvider = provider as ProviderId;
+
   try {
-    const auth = await getValidAccessToken(userId, provider);
-    const adapter = getProviderAdapter(provider);
+    const auth = await getValidAccessToken(userId, typedProvider);
+    const adapter = getProviderAdapter(typedProvider);
     const playlists = await adapter.listUserPlaylists(auth);
     return NextResponse.json({ playlists });
   } catch (err) {

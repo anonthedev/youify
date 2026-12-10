@@ -1,6 +1,6 @@
 # Youify v2
 
-Cross-platform playlist transfer studio (**YouTube ↔ Spotify**, architected for **Apple Music & TIDAL** next) with:
+Cross-platform playlist transfer studio (**YouTube, YouTube Music, Spotify, and CSV / M3U**) with:
 - **Server-side OAuth 2.0 + PKCE** and **AES-256-GCM encrypted token vault** (zero tokens in `localStorage` or client sessions)
 - **Postgres + Drizzle ORM** for encrypted connections, transfer history, and a shared cross-user track match cache
 - **Inngest background jobs** so large playlists keep matching and transferring even after you close the tab (with automatic `429 Retry-After` retries)

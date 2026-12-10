@@ -1,10 +1,32 @@
 import { describe, expect, it } from "vitest";
+import {
+  formatProviderName,
+  getProviderAdapter,
+  isFileProvider,
+  isYouTubeFamilyProvider,
+  toAuthProvider,
+} from "@/lib/providers";
 import { SpotifyAdapter } from "@/lib/providers/spotify";
 import { YouTubeAdapter, parseIsoDurationMs } from "@/lib/providers/youtube";
 
 describe("provider URL and duration parsers", () => {
   const spotify = new SpotifyAdapter();
-  const youtube = new YouTubeAdapter();
+  const youtube = new YouTubeAdapter("youtube");
+  const ytMusic = new YouTubeAdapter("youtube_music");
+
+  it("registers YouTube Music adapter and maps auth helpers", () => {
+    expect(getProviderAdapter("youtube_music").displayName).toBe(
+      "YouTube Music"
+    );
+    expect(ytMusic.id).toBe("youtube_music");
+    expect(toAuthProvider("youtube_music")).toBe("youtube");
+    expect(toAuthProvider("csv")).toBeNull();
+    expect(toAuthProvider("m3u")).toBeNull();
+    expect(isYouTubeFamilyProvider("youtube_music")).toBe(true);
+    expect(isFileProvider("csv")).toBe(true);
+    expect(isFileProvider("m3u")).toBe(true);
+    expect(formatProviderName("youtube_music")).toBe("YouTube Music");
+  });
 
   it("parses Spotify playlist URLs, URIs, and raw IDs", () => {
     expect(

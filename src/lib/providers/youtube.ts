@@ -76,8 +76,19 @@ interface YouTubeVideoDetail {
 }
 
 export class YouTubeAdapter implements MusicProviderAdapter {
-  readonly id = "youtube" as const;
-  readonly displayName = "YouTube";
+  public readonly id: "youtube" | "youtube_music";
+  public readonly displayName: string;
+
+  constructor(mode: "youtube" | "youtube_music" = "youtube") {
+    this.id = mode;
+    this.displayName = mode === "youtube_music" ? "YouTube Music" : "YouTube";
+  }
+
+  private get webBaseUrl(): string {
+    return this.id === "youtube_music"
+      ? "https://music.youtube.com"
+      : "https://www.youtube.com";
+  }
 
   parsePlaylistUrl(input: string): string | null {
     const trimmed = input.trim();
@@ -133,12 +144,12 @@ export class YouTubeAdapter implements MusicProviderAdapter {
       }>(
         `${YT_API}/playlists?${params.toString()}`,
         { headers: { Authorization: `Bearer ${token}` } },
-        { provider: "youtube" }
+        { provider: this.id }
       );
 
       for (const item of data.items ?? []) {
         playlists.push({
-          provider: "youtube",
+          provider: this.id,
           id: item.id,
           name: item.snippet?.title ?? "Untitled Playlist",
           description: item.snippet?.description ?? undefined,
@@ -146,7 +157,7 @@ export class YouTubeAdapter implements MusicProviderAdapter {
             item.snippet?.thumbnails?.medium?.url ??
             item.snippet?.thumbnails?.default?.url,
           trackCount: item.contentDetails?.itemCount,
-          url: `https://www.youtube.com/playlist?list=${item.id}`,
+          url: `${this.webBaseUrl}/playlist?list=${item.id}`,
           isPublic: item.status?.privacyStatus === "public",
         });
       }
@@ -292,7 +303,7 @@ export class YouTubeAdapter implements MusicProviderAdapter {
       );
 
       return {
-        sourceProvider: "youtube",
+        sourceProvider: this.id,
         sourceId: item.videoId,
         title,
         artists: channelTitle ? [channelTitle.replace(/ - Topic$/, "")] : [],
@@ -301,7 +312,7 @@ export class YouTubeAdapter implements MusicProviderAdapter {
           detail?.snippet?.thumbnails?.medium?.url ??
           item.thumbnailUrl ??
           detail?.snippet?.thumbnails?.default?.url,
-        url: `https://www.youtube.com/watch?v=${item.videoId}`,
+        url: `${this.webBaseUrl}/watch?v=${item.videoId}`,
         unavailable: isUnavailable,
         rawMetadata: {
           channelTitle,
@@ -313,15 +324,15 @@ export class YouTubeAdapter implements MusicProviderAdapter {
 
     return {
       playlist: {
-        provider: "youtube",
+        provider: this.id,
         id: playlistMeta.id,
-        name: playlistMeta.snippet?.title ?? "YouTube Playlist",
+        name: playlistMeta.snippet?.title ?? `${this.displayName} Playlist`,
         description: playlistMeta.snippet?.description ?? undefined,
         thumbnailUrl:
           playlistMeta.snippet?.thumbnails?.medium?.url ??
           playlistMeta.snippet?.thumbnails?.default?.url,
         trackCount: tracks.length,
-        url: `https://www.youtube.com/playlist?list=${playlistMeta.id}`,
+        url: `${this.webBaseUrl}/playlist?list=${playlistMeta.id}`,
         isPublic: playlistMeta.status?.privacyStatus === "public",
       },
       tracks,
@@ -377,7 +388,7 @@ export class YouTubeAdapter implements MusicProviderAdapter {
         );
 
         return {
-          provider: "youtube" as const,
+          provider: this.id,
           id: videoId,
           title: detail?.snippet?.title ?? item.snippet?.title ?? "",
           artists: channelTitle
@@ -387,7 +398,7 @@ export class YouTubeAdapter implements MusicProviderAdapter {
           thumbnailUrl:
             item.snippet?.thumbnails?.medium?.url ??
             item.snippet?.thumbnails?.default?.url,
-          url: `https://www.youtube.com/watch?v=${videoId}`,
+          url: `${this.webBaseUrl}/watch?v=${videoId}`,
           channelTitle,
           isTopicChannel,
         };
@@ -426,7 +437,7 @@ export class YouTubeAdapter implements MusicProviderAdapter {
 
     return {
       id: created.id,
-      url: `https://www.youtube.com/playlist?list=${created.id}`,
+      url: `${this.webBaseUrl}/playlist?list=${created.id}`,
     };
   }
 

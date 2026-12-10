@@ -12,8 +12,8 @@ import { SITE_DESCRIPTION, SITE_NAME, SITE_URL } from "@/lib/site";
 const HOW_TO_STEPS = [
   {
     step: "1",
-    name: "Pick your direction and playlist",
-    text: "Choose YouTube to Spotify or Spotify to YouTube. Paste any public YouTube playlist link right away, or connect your account to pick directly from your library.",
+    name: "Pick your platforms or upload a file",
+    text: "Choose YouTube, YouTube Music, Spotify, CSV, or M3U on either side. Paste any public YouTube/YouTube Music playlist link, upload a .csv or .m3u file, or connect your account to pick from your library.",
   },
   {
     step: "2",
@@ -36,7 +36,12 @@ const FAQ_ITEMS = [
   {
     question: "Can I transfer a Spotify playlist to YouTube or YouTube Music?",
     answer:
-      "Yes. Click the direction toggle in Youify Studio to switch from Spotify to YouTube. Connect your Spotify and Google accounts, pick a playlist from your library or paste its link, review the matched videos, and create the new playlist on YouTube, which also appears in YouTube Music.",
+      "Yes. Pick Spotify as the source and YouTube or YouTube Music as the destination in Youify Studio. Connect your Spotify and Google accounts, pick a playlist or paste its link, review the matched tracks, and save the playlist directly to YouTube or YouTube Music.",
+  },
+  {
+    question: "Can I import or export CSV and M3U / M3U8 playlists?",
+    answer:
+      "Yes. Upload or paste any .csv, .m3u, or .m3u8 playlist file to transfer it into Spotify, YouTube, or YouTube Music—no extra API keys needed. You can also export any Spotify, YouTube, or YouTube Music playlist straight to .csv or .m3u8 for backup.",
   },
   {
     question: "Do I need to keep the browser tab open during a transfer?",
@@ -114,8 +119,8 @@ const structuredData = {
         priceCurrency: "USD",
       },
       featureList: [
-        "Transfer playlists from YouTube and YouTube Music to Spotify",
-        "Transfer playlists from Spotify to YouTube and YouTube Music",
+        "Transfer playlists between YouTube, YouTube Music, and Spotify",
+        "Import and export playlists using CSV and M3U / M3U8 files",
         "Accurate matching for messy video titles and Bollywood soundtracks",
         "Pre-save review with Matched, Needs Review, and Unmatched filters",
         "Background transfers you can leave and return to via URL",
@@ -209,21 +214,22 @@ export default function LandingPage() {
         <section className="text-center">
           <p className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full border border-zinc-800 bg-zinc-900/70 text-xs text-zinc-300 mb-6">
             <Sparkles className="w-3.5 h-3.5 text-brand-gold" />
-            Free playlist transfers for YouTube, YouTube Music, and Spotify
+            Free playlist transfers for YouTube, YouTube Music, Spotify, CSV &amp; M3U
           </p>
 
           <h1 className="font-display text-4xl sm:text-6xl font-bold tracking-tight leading-[1.1] text-white">
             Transfer playlists between{" "}
-            <span className="text-brand-youtube">YouTube</span> and{" "}
-            <span className="text-brand-spotify">Spotify</span>, with the right
-            tracks.
+            <span className="text-brand-youtube">YouTube</span>,{" "}
+            <span className="text-brand-ytmusic">YouTube Music</span> &amp;{" "}
+            <span className="text-brand-spotify">Spotify</span>.
           </h1>
 
           <p className="mt-6 text-base sm:text-lg text-zinc-400 max-w-2xl mx-auto leading-relaxed">
-            Youify moves playlists between YouTube, YouTube Music, and Spotify
-            for free. It strips actor names, 4K tags, and upload clutter from
-            video titles to match the real studio track, including Bollywood and
-            regional songs, and lets you review uncertain matches before saving.
+            Youify moves playlists between YouTube, YouTube Music, Spotify, and
+            CSV / M3U files for free. It strips actor names, 4K tags, and upload
+            clutter from video titles to match the real studio track, including
+            Bollywood and regional songs, and lets you review uncertain matches
+            before saving.
           </p>
 
           <div className="mt-9 flex flex-wrap items-center justify-center gap-4">
@@ -437,20 +443,22 @@ export default function LandingPage() {
           </div>
 
           {/* Supported Platforms */}
-          <div className="flex flex-wrap items-center justify-center gap-3 pt-2 text-xs text-zinc-500">
+          <div className="flex flex-wrap items-center justify-center gap-4 pt-2 text-xs text-zinc-500">
             <span className="inline-flex items-center gap-1.5 text-zinc-200">
               <CheckCircle2 className="w-3.5 h-3.5 text-brand-spotify" />
               Spotify
             </span>
             <span className="inline-flex items-center gap-1.5 text-zinc-200">
               <CheckCircle2 className="w-3.5 h-3.5 text-brand-youtube" />
-              YouTube &amp; YouTube Music
+              YouTube
             </span>
-            <span className="px-2.5 py-0.5 rounded-full border border-zinc-800 bg-zinc-900">
-              Apple Music (Coming soon)
+            <span className="inline-flex items-center gap-1.5 text-zinc-200">
+              <CheckCircle2 className="w-3.5 h-3.5 text-brand-ytmusic" />
+              YouTube Music
             </span>
-            <span className="px-2.5 py-0.5 rounded-full border border-zinc-800 bg-zinc-900">
-              TIDAL (Coming soon)
+            <span className="inline-flex items-center gap-1.5 text-zinc-200">
+              <CheckCircle2 className="w-3.5 h-3.5 text-sky-400" />
+              CSV &amp; M3U / M3U8
             </span>
           </div>
         </section>
