@@ -1,0 +1,21 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: youify-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: youify
+      POSTGRES_PASSWORD: youify_dev_password
+      POSTGRES_DB: youify
+    ports:
+      - "5432:5432"
+    volumes:
+      - youify_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U youify -d youify"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  youify_pgdata:
